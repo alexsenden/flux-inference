@@ -1,0 +1,4 @@
+deepspeed
+torch
+safetensors
+diffusers
