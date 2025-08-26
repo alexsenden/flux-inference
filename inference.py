@@ -14,6 +14,8 @@ MODEL_TYPE = {"LORA": "lora", "DEEPSPEED": "deepspeed", "SAFETENSORS": "safetens
 LORA_WEIGHTS_NAME = "pytorch_lora_weights.safetensors"
 DEEPSPEED_WEIGHTS_NAME = "pytorch_model"
 
+DEFAULT_PROMPT = "A canola field with rows of soybeans interspersed. Grassy weeds near the top of the image."
+
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -27,7 +29,7 @@ def parse_args():
     )
     parser.add_argument(
         "--num_images",
-        type=str,
+        type=int,
         required=False,
         default=1,
         help="The number of images to generate.",
@@ -45,6 +47,13 @@ def parse_args():
         required=False,
         default="./cache",
         help="The directory to save rebuilt DeepSpeed models to.",
+    )
+    parser.add_argument(
+        "--prompt_file",
+        type=str,
+        required=False,
+        default=None,
+        help="The path of a file containing prompts to use for inference.",
     )
     return parser.parse_args()
 
@@ -108,15 +117,26 @@ def load_states(model_type: str, model_dir: str, cache_dir: str = None):
         )
 
 
+def load_prompts(prompt_file: str):
+    if prompt_file is None:
+        return [DEFAULT_PROMPT]
+    else:
+        with open(prompt_file, "r") as f:
+            prompts = [line.strip() for line in f if line.strip()]
+        return prompts if prompts else [DEFAULT_PROMPT]
+
+
 def load_pipeline():
     return FluxPipeline.from_pretrained(
         "black-forest-labs/FLUX.1-dev",
         torch_dtype=torch.bfloat16,
-        device_map="auto",
+        device_map="cuda",
     )
 
 
-def run_inference(pipeline, num_images: int, output_dir: str):
+def run_inference(
+    pipeline, num_images: int, output_dir: str, prompt: str, prompt_index: int
+):
     os.makedirs(output_dir, exist_ok=True)
 
     prompt = "A canola field with rows of soybeans interspersed. Grassy weeds near the top of the image."
@@ -132,8 +152,8 @@ def run_inference(pipeline, num_images: int, output_dir: str):
             generator=generator,
         ).images[0]
 
-        image.save(os.path.join(output_dir, f"output-image-{i}.png"))
-        print(f"INFO: Saved image {i} to {output_dir}", flush=True)
+        image.save(os.path.join(output_dir, f"prompt-{prompt_index}_{i}.png"))
+        print(f"INFO: Saved {f"prompt-{prompt_index}_{i}.png"} to {output_dir}", flush=True)
 
 
 def main():
@@ -150,4 +170,16 @@ def main():
     elif model_type == MODEL_TYPE["LORA"]:
         pipeline.load_lora_weights(states)
 
-    run_inference(pipeline, args.num_images, args.output_dir)
+    prompts = load_prompts(args.prompt_file)
+
+    for index, prompt in enumerate(prompts):
+        run_inference(
+            pipeline,
+            args.num_images,
+            args.output_dir,
+            prompt=prompt,
+            prompt_index=index,
+        )
+
+
+main()
