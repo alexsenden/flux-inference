@@ -32,7 +32,7 @@ def parse_args():
         type=int,
         required=False,
         default=1,
-        help="The number of images to generate.",
+        help="The number of images to generate per caption.",
     )
     parser.add_argument(
         "--output_dir",
@@ -138,9 +138,9 @@ def run_inference(
     pipeline, num_images: int, output_dir: str, prompt: str, prompt_index: int
 ):
     os.makedirs(output_dir, exist_ok=True)
-
-    prompt = "A canola field with rows of soybeans interspersed. Grassy weeds near the top of the image."
     generator = torch.Generator("cpu").manual_seed(42)
+
+    print(f"INFO: Generating {num_images} images for prompt: '{prompt}'", flush=True)
     for i in range(num_images):
         image = pipeline(
             prompt,
@@ -152,8 +152,9 @@ def run_inference(
             generator=generator,
         ).images[0]
 
-        image.save(os.path.join(output_dir, f"prompt-{prompt_index}_{i}.png"))
-        print(f"INFO: Saved {f"prompt-{prompt_index}_{i}.png"} to {output_dir}", flush=True)
+        image_filename = f"prompt-{prompt_index}_{i}.png"
+        image.save(os.path.join(output_dir, image_filename))
+        print(f"INFO: Saved {image_filename} to {output_dir}", flush=True)
 
 
 def main():
